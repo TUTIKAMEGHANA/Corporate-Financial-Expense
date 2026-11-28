@@ -1,8 +1,14 @@
 server:
   port: ${PORT:8084}
+
 spring:
   application:
     name: REPORT-SERVICE
+
 eureka:
   client:
     enabled: false
+
+expense:
+  service:
+    url: ${EXPENSE_SERVICE_URL:http://localhost:8083}
