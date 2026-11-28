@@ -53,13 +53,39 @@ async function api(url,opt={}){
 async function login(){
   err.textContent='';
   try{
-    let r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value.trim(),password:p.value})});
-    let d=await r.json();
-    if(!r.ok){err.textContent=d.error||'Invalid username or password';return}
+    let r=await fetch('/auth/login',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        username:document.getElementById('u').value.trim(),
+        password:document.getElementById('p').value
+      })
+    });
+
+    let text=await r.text();
+    let d=text ? JSON.parse(text) : {};
+
+    if(!r.ok){
+      err.textContent=d.error || d.message || 'Invalid username or password';
+      return;
+    }
+
+    if(!d.token){
+      err.textContent='Login response did not contain a token.';
+      return;
+    }
+
     token=d.token;
     localStorage.setItem('financeToken',token);
-    loginDiv.style.display='none';app.style.display='block';showPage('dashboard');
-  }catch(e){err.textContent='Unable to connect to server'}
+
+    loginDiv.style.display='none';
+    app.style.display='block';
+    await showPage('dashboard');
+
+  }catch(e){
+    console.error('Login error:',e);
+    err.textContent='Login failed: '+e.message;
+  }
 }
 async function register(){
   err.textContent='';
