@@ -50,43 +50,63 @@ async function api(url,opt={}){
   if(r.status===204) return null;
   return r.json();
 }
+
 async function login(){
-  err.textContent='';
+  const errEl = document.getElementById('err');
+  const loginEl = document.getElementById('login');
+  const appEl = document.getElementById('app');
+
+  const username = document.getElementById('u').value.trim();
+  const password = document.getElementById('p').value;
+
+  errEl.className = 'error';
+  errEl.textContent = '';
+
+  if(!username || !password){
+    errEl.textContent = 'Enter username and password.';
+    return;
+  }
+
   try{
-    let r=await fetch('/auth/login',{
+    const response = await fetch('/auth/login',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        username:document.getElementById('u').value.trim(),
-        password:document.getElementById('p').value
-      })
+      body:JSON.stringify({username,password})
     });
 
-    let text=await r.text();
-    let d=text ? JSON.parse(text) : {};
+    const responseText = await response.text();
+    let data = {};
 
-    if(!r.ok){
-      err.textContent=d.error || d.message || 'Invalid username or password';
+    try{
+      data = responseText ? JSON.parse(responseText) : {};
+    }catch(parseError){
+      throw new Error('Invalid server response. HTTP '+response.status);
+    }
+
+    if(!response.ok){
+      errEl.textContent = data.error || data.message || 'Login failed. HTTP '+response.status;
       return;
     }
 
-    if(!d.token){
-      err.textContent='Login response did not contain a token.';
+    if(!data.token){
+      errEl.textContent = 'Login response did not contain a token.';
       return;
     }
 
-    token=d.token;
+    token = data.token;
     localStorage.setItem('financeToken',token);
 
-    loginDiv.style.display='none';
-    app.style.display='block';
+    loginEl.style.display = 'none';
+    appEl.style.display = 'block';
+
     await showPage('dashboard');
 
-  }catch(e){
-    console.error('Login error:',e);
-    err.textContent='Login failed: '+e.message;
+  }catch(error){
+    console.error('Login error:',error);
+    errEl.textContent = error.message;
   }
 }
+
 async function register(){
   err.textContent='';
   const username=u.value.trim(), password=p.value;
