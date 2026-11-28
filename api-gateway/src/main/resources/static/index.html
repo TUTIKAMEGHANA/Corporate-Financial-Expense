@@ -19,7 +19,6 @@
     <p id="err" class="error"></p>
   </div>
 </div>
-
 <div id="app" class="app">
   <aside class="sidebar">
     <div class="brand">Corporate <span>Finance</span></div>
@@ -38,10 +37,19 @@
     <div id="content"></div>
   </main>
 </div>
-
 <script>
 let token="";
-async function api(url,opt={}){opt.headers={...(opt.headers||{}),'Authorization':'Bearer '+token,'Content-Type':'application/json'};let r=await fetch(url,opt);if(!r.ok)throw new Error(await r.text());return r.json()}
+async function api(url,opt={}){
+  opt.headers={
+    ...(opt.headers||{}),
+    'Authorization':'Bearer '+token,
+    'Content-Type':'application/json'
+  };
+  let r=await fetch(url,opt);
+  if(!r.ok) throw new Error(await r.text());
+  if(r.status===204) return null;
+  return r.json();
+}
 async function login(){
   err.textContent='';
   try{
@@ -72,8 +80,85 @@ async function showPage(page){setActive(page);try{if(page==='dashboard')await lo
 async function loadDash(){title.textContent='Dashboard';subtitle.textContent='Overview of your corporate finances';let r=await api('/api/reports/summary');let pct=Math.min(100,(r.totalExpenses/100000)*100);content.innerHTML=`<div class="cards"><div class="card"><div class="label">Total Budget</div><h2>₹1,00,000</h2><div class="small">Monthly budget</div></div><div class="card"><div class="label">Total Expenses</div><h2>₹${r.totalExpenses.toLocaleString('en-IN')}</h2><div class="small">${pct.toFixed(0)}% of budget used</div></div><div class="card"><div class="label">Remaining</div><h2>₹${r.remainingBudget.toLocaleString('en-IN')}</h2><div class="small">Available budget</div></div><div class="card"><div class="label">Transactions</div><h2>${r.transactions}</h2><div class="small">Recorded expenses</div></div></div><div class="grid2"><div class="panel"><h2>Budget Usage</h2><div class="bar"><span style="width:${pct}%"></span></div><div class="report-row"><span>Used</span><b>${pct.toFixed(0)}%</b></div><div class="report-row"><span>Remaining</span><b>₹${r.remainingBudget.toLocaleString('en-IN')}</b></div></div><div class="panel"><h2>Quick Actions</h2><p style="color:#718096">Manage expenses and view financial information from the menu.</p><button class="btn" onclick="showPage('add')">Add New Expense</button></div></div>`}
 function loadAdd(){title.textContent='Add Expense';subtitle.textContent='Record a new corporate expense';content.innerHTML=`<div class="panel form"><h2>Expense Details</h2><label>Description</label><input id="desc" placeholder="e.g. Business Travel"><label>Category</label><select id="cat"><option>Travel</option><option>Food</option><option>Office</option><option>Accommodation</option><option>Other</option></select><label>Amount (₹)</label><input id="amount" type="number" min="1" placeholder="Enter amount"><button class="btn" onclick="saveExpense()">Save Expense</button><div id="formMsg" class="msg"></div></div>`}
 async function saveExpense(){let d=desc.value,a=Number(amount.value),c=cat.value;if(!d||!a){formMsg.textContent='Please enter description and amount.';formMsg.className='msg error';return}try{await api('/api/expenses',{method:'POST',body:JSON.stringify({description:d,category:c,amount:a})});formMsg.textContent='Expense added successfully!';formMsg.className='msg success';desc.value='';amount.value=''}catch(e){formMsg.textContent='Could not save expense.';formMsg.className='msg error'}}
-async function loadExpenses(){title.textContent='Expenses';subtitle.textContent='View all recorded expenses';let a=await api('/api/expenses');content.innerHTML=`<div class="panel"><h2>Expense Transactions</h2>${a.length?'<table><tr><th>Description</th><th>Category</th><th>Amount</th><th>Date</th></tr>'+a.map(x=>`<tr><td><b>${x.description}</b></td><td><span class="pill">${x.category}</span></td><td>₹${x.amount.toLocaleString('en-IN')}</td><td>${x.date}</td></tr>`).join('')+'</table>':'<div class="empty">No expenses found.</div>'}</div>`}
-async function loadCategories(){title.textContent='Categories';subtitle.textContent='Expense categories used in the system';let a=await api('/api/categories');content.innerHTML='<div class="panel"><h2>Expense Categories</h2><div class="cat-list">'+a.map(x=>'<div class="cat">◈ &nbsp;'+x+'</div>').join('')+'</div></div>'}
+async function loadExpenses(){
+  title.textContent='Expenses';
+  subtitle.textContent='View all recorded expenses';
+  let a=await api('/api/expenses');
+  content.innerHTML=`
+    <div class="panel">
+      <h2>Expense Transactions</h2>
+      ${a.length ? `
+        <table>
+          <tr><th>Description</th><th>Category</th><th>Amount</th><th>Date</th><th>Actions</th></tr>
+          ${a.map(x=>`
+            <tr>
+              <td><b>${x.description}</b></td>
+              <td><span class="pill">${x.category}</span></td>
+              <td>₹${x.amount.toLocaleString('en-IN')}</td>
+              <td>${x.date}</td>
+              <td>
+                <button onclick="editExpense(${x.id})">Edit</button>
+                <button onclick="deleteExpense(${x.id})" style="background:#dc2626;color:white">Delete</button>
+              </td>
+            </tr>
+          `).join('')}
+        </table>
+      ` : '<div class="empty">No expenses found.</div>'}
+    </div>`;
+}
+async function editExpense(id){
+  try{
+    let expenses=await api('/api/expenses');
+    let e=expenses.find(x=>x.id===id);
+    if(!e) return alert('Expense not found');
+    let description=prompt('Enter description:',e.description);
+    if(description===null) return;
+    let category=prompt('Enter category:',e.category);
+    if(category===null) return;
+    let amount=prompt('Enter amount:',e.amount);
+    if(amount===null) return;
+    let date=prompt('Enter date (YYYY-MM-DD):',e.date);
+    if(date===null) return;
+    if(!description.trim() || Number(amount)<=0){alert('Enter valid details');return}
+    await api('/api/expenses/'+id,{method:'PUT',body:JSON.stringify({description,category,amount:Number(amount),date})});
+    alert('Expense updated successfully!');
+    await loadExpenses();
+  }catch(error){alert('Unable to update expense')}
+}
+async function deleteExpense(id){
+  if(!confirm('Are you sure you want to delete this expense?')) return;
+  try{
+    await api('/api/expenses/'+id,{method:'DELETE'});
+    alert('Expense deleted successfully!');
+    await loadExpenses();
+  }catch(error){alert('Unable to delete expense')}
+}
+async function loadCategories(){
+  title.textContent='Categories';
+  subtitle.textContent='Expense categories used in the system';
+  let a=await api('/api/categories');
+  content.innerHTML=`
+    <div class="panel">
+      <h2>Expense Categories</h2>
+      <div class="cat-list">
+        ${a.map(x=>`
+          <div class="cat">
+            ◈ &nbsp; ${x}
+            <button onclick="deleteCategory('${encodeURIComponent(x)}')" style="float:right;background:#dc2626;color:white;border:0;padding:6px 10px;border-radius:6px;cursor:pointer">Delete</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+async function deleteCategory(encodedName){
+  const name=decodeURIComponent(encodedName);
+  if(!confirm('Delete category '+name+'?')) return;
+  try{
+    await api('/api/categories/'+encodeURIComponent(name),{method:'DELETE'});
+    alert('Category deleted successfully!');
+    await loadCategories();
+  }catch(error){alert('Unable to delete category.')}
+}
 async function loadReport(){title.textContent='Reports';subtitle.textContent='Financial summary and spending breakdown';let r=await api('/api/reports/summary');let entries=Object.entries(r.byCategory||{});content.innerHTML=`<div class="grid2"><div class="panel"><h2>Financial Summary</h2><div class="report-row"><span>Total Budget</span><b>₹1,00,000</b></div><div class="report-row"><span>Total Expenses</span><b>₹${r.totalExpenses.toLocaleString('en-IN')}</b></div><div class="report-row"><span>Remaining Budget</span><b>₹${r.remainingBudget.toLocaleString('en-IN')}</b></div><div class="report-row"><span>Transactions</span><b>${r.transactions}</b></div></div><div class="panel"><h2>Spending by Category</h2>${entries.length?entries.map(([k,v])=>`<div class="report-row"><span>${k}</span><b>₹${Number(v).toLocaleString('en-IN')}</b></div>`).join(''):'<div class="empty">No category data available.</div>'}</div></div>`}
 const loginDiv=document.getElementById('login');const app=document.getElementById('app');
 window.addEventListener('DOMContentLoaded',()=>{
