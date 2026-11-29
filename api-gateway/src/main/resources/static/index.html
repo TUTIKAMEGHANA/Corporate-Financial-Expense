@@ -122,7 +122,18 @@ async function register(){
 }
 function logout(){token='';localStorage.removeItem('financeToken');location.reload()}
 function setActive(page){document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));let el=document.getElementById('nav-'+page);if(el)el.classList.add('active')}
-async function showPage(page){setActive(page);try{if(page==='dashboard')await loadDash();if(page==='add')loadAdd();if(page==='expenses')await loadExpenses();if(page==='categories')await loadCategories();if(page==='reports')await loadReport()}catch(e){content.innerHTML='<div class="panel error">Unable to load this page. Please check that the services are running.</div>'}}
+async function showPage(page){
+  setActive(page);
+  try{
+    if(page==='dashboard') await loadDash();
+    if(page==='add') loadAdd();
+    if(page==='expenses') await loadExpenses();
+    if(page==='categories') await loadCategories();
+    if(page==='reports') await loadReport();
+  }catch(e){
+    content.innerHTML='<div class="panel error">Error: '+e.message+'</div>';
+  }
+}
 async function loadDash(){title.textContent='Dashboard';subtitle.textContent='Overview of your corporate finances';let r=await api('/api/reports/summary');let pct=Math.min(100,(r.totalExpenses/100000)*100);content.innerHTML=`<div class="cards"><div class="card"><div class="label">Total Budget</div><h2>₹1,00,000</h2><div class="small">Monthly budget</div></div><div class="card"><div class="label">Total Expenses</div><h2>₹${r.totalExpenses.toLocaleString('en-IN')}</h2><div class="small">${pct.toFixed(0)}% of budget used</div></div><div class="card"><div class="label">Remaining</div><h2>₹${r.remainingBudget.toLocaleString('en-IN')}</h2><div class="small">Available budget</div></div><div class="card"><div class="label">Transactions</div><h2>${r.transactions}</h2><div class="small">Recorded expenses</div></div></div><div class="grid2"><div class="panel"><h2>Budget Usage</h2><div class="bar"><span style="width:${pct}%"></span></div><div class="report-row"><span>Used</span><b>${pct.toFixed(0)}%</b></div><div class="report-row"><span>Remaining</span><b>₹${r.remainingBudget.toLocaleString('en-IN')}</b></div></div><div class="panel"><h2>Quick Actions</h2><p style="color:#718096">Manage expenses and view financial information from the menu.</p><button class="btn" onclick="showPage('add')">Add New Expense</button></div></div>`}
 function loadAdd(){title.textContent='Add Expense';subtitle.textContent='Record a new corporate expense';content.innerHTML=`<div class="panel form"><h2>Expense Details</h2><label>Description</label><input id="desc" placeholder="e.g. Business Travel"><label>Category</label><select id="cat"><option>Travel</option><option>Food</option><option>Office</option><option>Accommodation</option><option>Other</option></select><label>Amount (₹)</label><input id="amount" type="number" min="1" placeholder="Enter amount"><button class="btn" onclick="saveExpense()">Save Expense</button><div id="formMsg" class="msg"></div></div>`}
 async function saveExpense(){let d=desc.value,a=Number(amount.value),c=cat.value;if(!d||!a){formMsg.textContent='Please enter description and amount.';formMsg.className='msg error';return}try{await api('/api/expenses',{method:'POST',body:JSON.stringify({description:d,category:c,amount:a})});formMsg.textContent='Expense added successfully!';formMsg.className='msg success';desc.value='';amount.value=''}catch(e){formMsg.textContent='Could not save expense.';formMsg.className='msg error'}}
